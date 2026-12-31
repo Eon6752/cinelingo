@@ -93,6 +93,26 @@ export interface PhrasalVerb {
   mediaSource: string;
 }
 
+export type ConversationCategory =
+  | 'Реакции'
+  | 'В диалоге'
+  | 'Вежливость'
+  | 'Глаголы речи';
+
+export interface ConversationCard {
+  id: string;
+  phrase: string;
+  ipa: string;
+  translation: string;
+  category: ConversationCategory;
+  frequencyLabel: string;
+  level: CefrLevel;
+  dialogueA: string;
+  dialogueB: string;
+  dialogueRu: string;
+  usageTip: string;
+}
+
 export interface SavedWord {
   id: string;
   word: string;

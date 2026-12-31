@@ -8,6 +8,7 @@ const STORAGE_KEYS = {
   THEME: '@cinelingo/theme',
   WORDS: '@cinelingo/saved_words',
   MASTERED_VERBS: '@cinelingo/mastered_verbs',
+  MASTERED_CARDS: '@cinelingo/mastered_cards',
   CUSTOM_MEDIA: '@cinelingo/custom_media',
   STREAK: '@cinelingo/streak',
   GEMINI_KEY: '@cinelingo/gemini_key',
@@ -26,6 +27,8 @@ interface AppContextValue {
   isWordSaved: (word: string) => boolean;
   masteredVerbIds: string[];
   toggleMasteredVerb: (verbId: string) => void;
+  masteredCardIds: string[];
+  toggleMasteredCard: (cardId: string) => void;
   streakDays: number;
   geminiApiKey: string;
   setGeminiApiKey: (key: string) => void;
@@ -37,6 +40,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [themeMode, setThemeMode] = useState<ThemeMode>('travel');
   const [savedWords, setSavedWords] = useState<SavedWord[]>(INITIAL_SAVED_WORDS);
   const [masteredVerbIds, setMasteredVerbIds] = useState<string[]>(['v-be', 'v-go']);
+  const [masteredCardIds, setMasteredCardIds] = useState<string[]>([]);
   const [customMedia, setCustomMedia] = useState<MediaItem[]>([]);
   const [streakDays, setStreakDays] = useState<number>(3);
   const [geminiApiKey, setGeminiApiKeyState] = useState<string>('');
@@ -44,15 +48,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const loadState = async () => {
       try {
-        const [storedTheme, storedWords, storedVerbs, storedMedia, storedStreak, storedKey] =
-          await Promise.all([
-            AsyncStorage.getItem(STORAGE_KEYS.THEME),
-            AsyncStorage.getItem(STORAGE_KEYS.WORDS),
-            AsyncStorage.getItem(STORAGE_KEYS.MASTERED_VERBS),
-            AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_MEDIA),
-            AsyncStorage.getItem(STORAGE_KEYS.STREAK),
-            AsyncStorage.getItem(STORAGE_KEYS.GEMINI_KEY),
-          ]);
+        const [
+          storedTheme,
+          storedWords,
+          storedVerbs,
+          storedCards,
+          storedMedia,
+          storedStreak,
+          storedKey,
+        ] = await Promise.all([
+          AsyncStorage.getItem(STORAGE_KEYS.THEME),
+          AsyncStorage.getItem(STORAGE_KEYS.WORDS),
+          AsyncStorage.getItem(STORAGE_KEYS.MASTERED_VERBS),
+          AsyncStorage.getItem(STORAGE_KEYS.MASTERED_CARDS),
+          AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_MEDIA),
+          AsyncStorage.getItem(STORAGE_KEYS.STREAK),
+          AsyncStorage.getItem(STORAGE_KEYS.GEMINI_KEY),
+        ]);
 
         if (storedTheme === 'travel' || storedTheme === 'cosmos') {
           setThemeMode(storedTheme);
@@ -62,6 +74,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         if (storedVerbs) {
           setMasteredVerbIds(JSON.parse(storedVerbs));
+        }
+        if (storedCards) {
+          setMasteredCardIds(JSON.parse(storedCards));
         }
         if (storedMedia) {
           setCustomMedia(JSON.parse(storedMedia));
@@ -186,6 +201,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const toggleMasteredCard = (cardId: string) => {
+    setMasteredCardIds((prev) => {
+      const exists = prev.includes(cardId);
+      const next = exists ? prev.filter((id) => id !== cardId) : [...prev, cardId];
+      AsyncStorage.setItem(STORAGE_KEYS.MASTERED_CARDS, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  };
+
   const setGeminiApiKey = (key: string) => {
     setGeminiApiKeyState(key.trim());
     AsyncStorage.setItem(STORAGE_KEYS.GEMINI_KEY, key.trim()).catch(() => {});
@@ -209,6 +233,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isWordSaved,
         masteredVerbIds,
         toggleMasteredVerb,
+        masteredCardIds,
+        toggleMasteredCard,
         streakDays,
         geminiApiKey,
         setGeminiApiKey,

@@ -10,11 +10,29 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../store/AppContext';
-import { IRREGULAR_VERBS, PHRASAL_VERBS, VOCAB_TOPICS } from '../data/content';
-import { IrregularVerb, VerbPatternGroup, VocabTopic } from '../types';
+import {
+  CONVERSATION_CARDS,
+  IRREGULAR_VERBS,
+  PHRASAL_VERBS,
+  VOCAB_TOPICS,
+} from '../data/content';
+import {
+  ConversationCategory,
+  IrregularVerb,
+  VerbPatternGroup,
+  VocabTopic,
+} from '../types';
 import { speakEnglish } from '../utils/speech';
 
-type LearnSubTab = 'topics' | 'irregular' | 'phrasal';
+type LearnSubTab = 'cards' | 'topics' | 'irregular' | 'phrasal';
+
+const CARD_CATEGORIES: ('Все' | ConversationCategory)[] = [
+  'Все',
+  'Реакции',
+  'В диалоге',
+  'Вежливость',
+  'Глаголы речи',
+];
 
 const VERB_GROUPS: ('Все' | VerbPatternGroup)[] = [
   'Все',
@@ -31,11 +49,29 @@ export const LearnScreen: React.FC = () => {
     isWordSaved,
     masteredVerbIds,
     toggleMasteredVerb,
+    masteredCardIds,
+    toggleMasteredCard,
   } = useApp();
 
-  const [subTab, setSubTab] = useState<LearnSubTab>('topics');
+  const [subTab, setSubTab] = useState<LearnSubTab>('cards');
+  const [cardCategory, setCardCategory] = useState<'Все' | ConversationCategory>('Все');
+  const [cardIndex, setCardIndex] = useState(0);
+  const [cardFlipped, setCardFlipped] = useState(false);
   const [activeTopic, setActiveTopic] = useState<VocabTopic | null>(null);
   const [verbGroupFilter, setVerbGroupFilter] = useState<'Все' | VerbPatternGroup>('Все');
+
+  const filteredCards = useMemo(() => {
+    if (cardCategory === 'Все') return CONVERSATION_CARDS;
+    return CONVERSATION_CARDS.filter((c) => c.category === cardCategory);
+  }, [cardCategory]);
+
+  const currentCard = filteredCards[cardIndex % Math.max(1, filteredCards.length)] ?? null;
+
+  const goCard = (delta: number) => {
+    if (filteredCards.length === 0) return;
+    setCardFlipped(false);
+    setCardIndex((prev) => (prev + delta + filteredCards.length) % filteredCards.length);
+  };
 
   // Irregular Verbs Quiz Trainer State
   const [quizMode, setQuizMode] = useState(false);
@@ -101,9 +137,14 @@ export const LearnScreen: React.FC = () => {
       </View>
 
       {/* Sub-tabs */}
-      <View style={styles.subTabRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.subTabRow}
+      >
         {(
           [
+            { key: 'cards', label: 'Топ речи' },
             { key: 'topics', label: 'Темы слов' },
             { key: 'irregular', label: 'Неправ. глаголы' },
             { key: 'phrasal', label: 'Фразовые' },
@@ -142,7 +183,323 @@ export const LearnScreen: React.FC = () => {
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
+
+      {/* TAB 0: CONVERSATION FLASHCARDS (MOST FREQUENT SPOKEN PHRASES) */}
+      {subTab === 'cards' && currentCard && (
+        <View>
+          {/* Progress Banner */}
+          <LinearGradient
+            colors={theme.gradients.cosmosHero}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.verbBanner}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.verbBannerTitle}>ЧАСТЫЕ ФРАЗЫ В РАЗГОВОРЕ</Text>
+              <Text style={styles.verbBannerSub}>
+                Знаю: {masteredCardIds.length} из {CONVERSATION_CARDS.length} • Карточка{' '}
+                {(cardIndex % filteredCards.length) + 1}/{filteredCards.length}
+              </Text>
+            </View>
+            <View style={styles.progressCircle}>
+              <Text style={styles.progressCircleText}>
+                {Math.round((masteredCardIds.length / CONVERSATION_CARDS.length) * 100)}%
+              </Text>
+            </View>
+          </LinearGradient>
+
+          {/* Category Filter Chips */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingBottom: 14 }}
+          >
+            {CARD_CATEGORIES.map((cat) => {
+              const active = cardCategory === cat;
+              return (
+                <Pressable
+                  key={cat}
+                  onPress={() => {
+                    setCardCategory(cat);
+                    setCardIndex(0);
+                    setCardFlipped(false);
+                  }}
+                  style={[
+                    styles.groupChip,
+                    {
+                      backgroundColor: active
+                        ? theme.colors.primary
+                        : theme.colors.card,
+                      borderColor: active
+                        ? theme.colors.primary
+                        : theme.colors.cardBorder,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: active
+                        ? theme.isDark
+                          ? '#0b013c'
+                          : '#ffffff'
+                        : theme.colors.textSecondary,
+                    }}
+                  >
+                    {cat}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* Interactive Flip Flashcard */}
+          <View
+            style={[
+              styles.convCard,
+              {
+                backgroundColor: theme.colors.card,
+                borderColor: masteredCardIds.includes(currentCard.id)
+                  ? theme.colors.success
+                  : theme.colors.cardBorder,
+              },
+            ]}
+          >
+            {/* Card Top Row */}
+            <View style={styles.convTopRow}>
+              <View style={styles.freqPill}>
+                <Text style={styles.freqPillText}>★ {currentCard.frequencyLabel}</Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Pressable
+                  onPress={() => speakEnglish(currentCard.phrase, 0.88)}
+                  style={[styles.roundIconBtn, { backgroundColor: theme.colors.bg }]}
+                >
+                  <Ionicons
+                    name="volume-high-outline"
+                    size={18}
+                    color={theme.colors.primary}
+                  />
+                </Pressable>
+                <Pressable
+                  onPress={() =>
+                    saveWord({
+                      word: currentCard.phrase,
+                      ipa: currentCard.ipa,
+                      translation: currentCard.translation,
+                      contextEn: `${currentCard.dialogueA} ${currentCard.dialogueB}`,
+                      contextRu: currentCard.dialogueRu,
+                      sourceTitle: `Топ речи • ${currentCard.category}`,
+                    })
+                  }
+                  style={[
+                    styles.roundIconBtn,
+                    {
+                      backgroundColor: isWordSaved(currentCard.phrase)
+                        ? theme.colors.success
+                        : theme.colors.gold,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      isWordSaved(currentCard.phrase)
+                        ? 'checkmark'
+                        : 'bookmark-outline'
+                    }
+                    size={18}
+                    color="#0b013c"
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Tap Area to Flip */}
+            <Pressable
+              onPress={() => setCardFlipped((f) => !f)}
+              style={styles.convTapBody}
+            >
+              <Text style={[styles.convPhrase, { color: theme.colors.text }]}>
+                {currentCard.phrase}
+              </Text>
+              <Text style={[styles.convIpa, { color: theme.colors.primary }]}>
+                {currentCard.ipa} • {currentCard.level}
+              </Text>
+
+              {/* Mini Spoken Dialogue */}
+              <View
+                style={[
+                  styles.dialogueBox,
+                  {
+                    backgroundColor: theme.isDark ? '#140e33' : '#fefaf3',
+                    borderLeftColor: theme.colors.gold,
+                  },
+                ]}
+              >
+                <Text style={[styles.dialogueLine, { color: theme.colors.text }]}>
+                  — {currentCard.dialogueA}
+                </Text>
+                <Text
+                  style={[
+                    styles.dialogueLine,
+                    { color: theme.colors.primary, fontWeight: '700', marginTop: 4 },
+                  ]}
+                >
+                  — {currentCard.dialogueB}
+                </Text>
+              </View>
+
+              {!cardFlipped ? (
+                <View style={[styles.flipHintPill, { borderColor: theme.colors.gold }]}>
+                  <Ionicons
+                    name="sync-outline"
+                    size={14}
+                    color={theme.colors.textSecondary}
+                  />
+                  <Text style={[styles.flipHintText, { color: theme.colors.textSecondary }]}>
+                    Нажми на карточку, чтобы перевернуть
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.convBackBox}>
+                  <View
+                    style={[styles.goldRule, { backgroundColor: theme.colors.gold, alignSelf: 'center' }]}
+                  />
+                  <Text style={[styles.convTranslation, { color: theme.colors.text }]}>
+                    {currentCard.translation}
+                  </Text>
+                  <Text
+                    style={[styles.convDialogueRu, { color: theme.colors.textSecondary }]}
+                  >
+                    {currentCard.dialogueRu}
+                  </Text>
+                  <View
+                    style={[
+                      styles.usageTipBox,
+                      {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(59, 214, 255, 0.12)'
+                          : '#e9f2fa',
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.usageTipText, { color: theme.colors.text }]}>
+                      💡 {currentCard.usageTip}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() =>
+                      speakEnglish(
+                        `${currentCard.dialogueA} ${currentCard.dialogueB}`,
+                        0.9
+                      )
+                    }
+                    style={styles.listenDialogueBtn}
+                  >
+                    <Ionicons name="ear-outline" size={15} color={theme.colors.primary} />
+                    <Text style={[styles.listenDialogueText, { color: theme.colors.primary }]}>
+                      Озвучить весь диалог
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </Pressable>
+
+            {/* Bottom Navigation & Mastered Button */}
+            <View style={styles.convFooterRow}>
+              <Pressable
+                onPress={() => goCard(-1)}
+                style={[styles.navCircleBtn, { borderColor: theme.colors.cardBorder }]}
+              >
+                <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  if (!masteredCardIds.includes(currentCard.id)) {
+                    toggleMasteredCard(currentCard.id);
+                  }
+                  goCard(1);
+                }}
+                style={{ flex: 1 }}
+              >
+                <LinearGradient
+                  colors={
+                    masteredCardIds.includes(currentCard.id)
+                      ? ['#16a34a', '#22c55e']
+                      : theme.gradients.primaryButton
+                  }
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.knowBtn}
+                >
+                  <Ionicons name="checkmark-circle-outline" size={18} color="#ffffff" />
+                  <Text style={styles.knowBtnText}>
+                    {masteredCardIds.includes(currentCard.id)
+                      ? 'УЖЕ ЗНАЮ • ДАЛЬШЕ'
+                      : 'ЗНАЮ ЭТУ ФРАЗУ'}
+                  </Text>
+                </LinearGradient>
+              </Pressable>
+
+              <Pressable
+                onPress={() => goCard(1)}
+                style={[styles.navCircleBtn, { borderColor: theme.colors.cardBorder }]}
+              >
+                <Ionicons name="chevron-forward" size={20} color={theme.colors.text} />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Compact Quick-Jump List */}
+          <Text style={[styles.deckListHeader, { color: theme.colors.textSecondary }]}>
+            ВСЕ ФРАЗЫ В ПОДБОРКЕ ({filteredCards.length})
+          </Text>
+          <View style={styles.deckPillsWrap}>
+            {filteredCards.map((c, idx) => {
+              const isCurrent = c.id === currentCard.id;
+              const isMastered = masteredCardIds.includes(c.id);
+              return (
+                <Pressable
+                  key={c.id}
+                  onPress={() => {
+                    setCardIndex(idx);
+                    setCardFlipped(false);
+                  }}
+                  style={[
+                    styles.deckMiniPill,
+                    {
+                      backgroundColor: isCurrent
+                        ? theme.colors.primary
+                        : theme.colors.card,
+                      borderColor: isMastered
+                        ? theme.colors.success
+                        : theme.colors.cardBorder,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: isCurrent
+                        ? theme.isDark
+                          ? '#0b013c'
+                          : '#ffffff'
+                        : theme.colors.text,
+                    }}
+                  >
+                    {isMastered ? '✓ ' : ''}
+                    {c.phrase}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
 
       {/* TAB 1: THEMATIC VOCABULARY */}
       {subTab === 'topics' && !activeTopic && (
@@ -739,10 +1096,10 @@ const styles = StyleSheet.create({
   subTabRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 16,
+    paddingBottom: 16,
   },
   subTabBtn: {
-    flex: 1,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
@@ -751,6 +1108,161 @@ const styles = StyleSheet.create({
   subTabText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  progressCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: '#f8cb8a',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressCircleText: {
+    color: '#f8cb8a',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  convCard: {
+    padding: 18,
+    borderWidth: 1.5,
+    marginBottom: 18,
+  },
+  convTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  freqPill: {
+    backgroundColor: 'rgba(248, 203, 138, 0.25)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  freqPillText: {
+    color: '#b4781f',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  convTapBody: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  convPhrase: {
+    fontSize: 28,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  convIpa: {
+    fontSize: 13,
+    marginTop: 4,
+    marginBottom: 14,
+  },
+  dialogueBox: {
+    width: '100%',
+    padding: 12,
+    borderLeftWidth: 3,
+    marginBottom: 14,
+  },
+  dialogueLine: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  flipHintPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginVertical: 8,
+  },
+  flipHintText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  convBackBox: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  convTranslation: {
+    fontSize: 20,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  convDialogueRu: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    lineHeight: 18,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  usageTipBox: {
+    width: '100%',
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+  usageTipText: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  listenDialogueBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 4,
+  },
+  listenDialogueText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  convFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+  },
+  navCircleBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  knowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 42,
+    borderRadius: 10,
+  },
+  knowBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  deckListHeader: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    marginBottom: 10,
+  },
+  deckPillsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  deckMiniPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderRadius: 8,
   },
   topicGrid: {
     flexDirection: 'row',
