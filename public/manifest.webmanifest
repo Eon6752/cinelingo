@@ -1,0 +1,26 @@
+{
+  "name": "CineLingo — Английский по фильмам, песням и темам",
+  "short_name": "CineLingo",
+  "description": "Изучение английского по фильмам, сериалам и песням с интерактивными субтитрами, тематическими словами, неправильными глаголами, SRS-словарём и ИИ-практикой.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b013c",
+  "theme_color": "#0b013c",
+  "categories": ["education", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
